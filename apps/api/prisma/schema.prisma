@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  canTypes CanType[]
+}
+
+model CanSize {
+  id        Int       @id @default(autoincrement())
+  label     String    @unique
+  sortValue Float
+  canTypes  CanType[]
+}
+
+model CanType {
+  id        Int             @id @default(autoincrement())
+  companyId Int
+  name      String
+  sizeId    Int
+  stockCans Int             @default(0)
+  company   Company         @relation(fields: [companyId], references: [id])
+  size      CanSize         @relation(fields: [sizeId], references: [id])
+  orders    Order[]
+  movements StockMovement[]
+
+  @@unique([companyId, name, sizeId])
+}
+
+model Order {
+  id           Int         @id @default(autoincrement())
+  canTypeId    Int
+  quantityCans Int
+  orderDate    DateTime
+  status       OrderStatus @default(OPEN)
+  inPrinting   Boolean     @default(false)
+  canType      CanType     @relation(fields: [canTypeId], references: [id])
+
+  @@index([status])
+}
+
+model StockMovement {
+  id           Int          @id @default(autoincrement())
+  canTypeId    Int
+  type         MovementType
+  sheets       Int?
+  cansPerSheet Int?
+  cans         Int
+  orderId      Int?
+  createdAt    DateTime     @default(now())
+  canType      CanType      @relation(fields: [canTypeId], references: [id])
+
+  @@index([canTypeId])
+}
+
+model User {
+  id           Int    @id @default(autoincrement())
+  username     String @unique
+  passwordHash String
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+enum OrderStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+enum MovementType {
+  RECEIVE
+  CONSUME
+  ADJUST
+}

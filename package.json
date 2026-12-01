@@ -1,0 +1,25 @@
+{
+  "name": "fathi-factory",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @factory/api\" \"npm run dev -w @factory/web\"",
+    "dev:api": "npm run dev -w @factory/api",
+    "dev:web": "npm run dev -w @factory/web",
+    "dev:db": "node apps/api/test/dev-db.cjs 55432 ./apps/api/embedded-pg/dev",
+    "build": "npm run build -w @factory/api && npm run build -w @factory/web",
+    "lint": "npm run lint -w @factory/api && npm run lint -w @factory/web",
+    "test": "npm run test -w @factory/api",
+    "test:e2e": "npm run test:e2e -w @factory/api",
+    "prisma:generate": "npm run prisma:generate -w @factory/api",
+    "db:migrate": "npm run db:migrate -w @factory/api",
+    "db:seed": "npm run db:seed -w @factory/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
