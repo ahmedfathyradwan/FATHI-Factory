@@ -2,11 +2,21 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { PackagePlus, Search } from 'lucide-react';
+import { PackagePlus, Pencil, Search } from 'lucide-react';
 import { useMovements, useStock } from '@/lib/queries';
-import { formatDate, formatNumber } from '@/lib/utils';
-import { EmptyRow, Input, Table, TBody, THead, Td, Th } from '@/components/ui';
-import type { MovementType } from '@/lib/types';
+import { cn, formatDate, formatNumber } from '@/lib/utils';
+import {
+  Button,
+  EmptyRow,
+  Input,
+  Table,
+  TBody,
+  THead,
+  Td,
+  Th,
+} from '@/components/ui';
+import { EditParcelDialog } from '@/components/edit-parcel-dialog';
+import type { CanTypeRow, MovementType } from '@/lib/types';
 
 const movementLabels: Record<MovementType, string> = {
   RECEIVE: 'إضافة طرد',
@@ -18,6 +28,7 @@ export default function StockPage() {
   const { data: stock, isLoading } = useStock();
   const { data: movements } = useMovements();
   const [search, setSearch] = useState('');
+  const [editingType, setEditingType] = useState<CanTypeRow | null>(null);
 
   const filtered = useMemo(() => {
     if (!stock) return [];
@@ -47,7 +58,7 @@ export default function StockPage() {
       </div>
 
       <div className="card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 p-3 dark:border-zinc-800">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-300 p-3 dark:border-zinc-700">
           <h2 className="text-sm font-semibold">أرصدة الأنواع</h2>
           <div className="relative w-full sm:w-64">
             <Search
@@ -70,14 +81,16 @@ export default function StockPage() {
               <Th>اسم العبوة</Th>
               <Th>الحجم</Th>
               <Th>الرصيد (عبوة)</Th>
+              <Th>أفرخ آخر طرد</Th>
               <Th>عبوات/فرخ (آخر طرد)</Th>
+              <Th>الإجراءات</Th>
             </tr>
           </THead>
           <TBody>
             {isLoading ? (
-              <EmptyRow colSpan={5} message="جارٍ التحميل..." />
+              <EmptyRow colSpan={7} message="جارٍ التحميل..." />
             ) : filtered.length === 0 ? (
-              <EmptyRow colSpan={5} message="لا توجد أنواع مطابقة" />
+              <EmptyRow colSpan={7} message="لا توجد أنواع مطابقة" />
             ) : (
               filtered.map((type) => (
                 <tr key={type.id}>
@@ -86,9 +99,22 @@ export default function StockPage() {
                   <Td>{type.size.label}</Td>
                   <Td className="font-semibold">{formatNumber(type.stockCans)}</Td>
                   <Td>
+                    {type.lastSheets !== null ? formatNumber(type.lastSheets) : '-'}
+                  </Td>
+                  <Td>
                     {type.lastCansPerSheet !== null
                       ? formatNumber(type.lastCansPerSheet)
                       : '-'}
+                  </Td>
+                  <Td>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEditingType(type)}
+                    >
+                      <Pencil size={13} />
+                      تعديل
+                    </Button>
                   </Td>
                 </tr>
               ))
@@ -98,7 +124,7 @@ export default function StockPage() {
       </div>
 
       <div className="card">
-        <div className="border-b border-zinc-200 p-3 dark:border-zinc-800">
+        <div className="border-b border-zinc-300 p-3 dark:border-zinc-700">
           <h2 className="text-sm font-semibold">آخر الحركات</h2>
         </div>
         <Table>
@@ -120,35 +146,46 @@ export default function StockPage() {
             ) : movements.length === 0 ? (
               <EmptyRow colSpan={8} message="لا توجد حركات مسجلة بعد" />
             ) : (
-              movements.slice(0, 30).map((movement) => (
-                <tr key={movement.id}>
-                  <Td>{movement.canType?.company.name ?? '-'}</Td>
-                  <Td className="font-medium">{movement.canType?.name ?? '-'}</Td>
-                  <Td>{movement.canType?.size.label ?? '-'}</Td>
-                  <Td>{movementLabels[movement.type]}</Td>
-                  <Td>{movement.sheets !== null ? formatNumber(movement.sheets) : '-'}</Td>
-                  <Td>
-                    {movement.cansPerSheet !== null
-                      ? formatNumber(movement.cansPerSheet)
-                      : '-'}
-                  </Td>
-                  <Td
-                    className={
-                      movement.type === 'CONSUME'
-                        ? 'font-semibold text-red-600 dark:text-red-400'
-                        : 'font-semibold'
-                    }
-                  >
-                    {movement.type === 'CONSUME' ? '-' : '+'}
-                    {formatNumber(movement.cans)}
-                  </Td>
-                  <Td>{formatDate(movement.createdAt)}</Td>
-                </tr>
-              ))
+              movements.slice(0, 30).map((movement) => {
+                const negative =
+                  movement.type === 'CONSUME' || movement.cans < 0;
+                return (
+                  <tr key={movement.id}>
+                    <Td>{movement.canType?.company.name ?? '-'}</Td>
+                    <Td className="font-medium">{movement.canType?.name ?? '-'}</Td>
+                    <Td>{movement.canType?.size.label ?? '-'}</Td>
+                    <Td>{movementLabels[movement.type]}</Td>
+                    <Td>{movement.sheets !== null ? formatNumber(movement.sheets) : '-'}</Td>
+                    <Td>
+                      {movement.cansPerSheet !== null
+                        ? formatNumber(movement.cansPerSheet)
+                        : '-'}
+                    </Td>
+                    <Td
+                      className={cn(
+                        'font-semibold',
+                        negative && 'text-red-600 dark:text-red-400',
+                      )}
+                    >
+                      {negative ? '-' : '+'}
+                      {formatNumber(Math.abs(movement.cans))}
+                    </Td>
+                    <Td>{formatDate(movement.createdAt)}</Td>
+                  </tr>
+                );
+              })
             )}
           </TBody>
         </Table>
       </div>
+
+      {editingType ? (
+        <EditParcelDialog
+          key={editingType.id}
+          row={editingType}
+          onClose={() => setEditingType(null)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -29,7 +29,7 @@ async function bootstrap() {
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Fathi Factory API')
-    .setDescription('نظام إدارة مصنع علب الصفيح')
+    .setDescription('نظام إدارة مصنع فتحي السيد')
     .setVersion('1.0')
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);

@@ -10,8 +10,8 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: 'مصنع علب الصفيح',
-  description: 'نظام إدارة مخزن وطلبات مصنع علب الصفيح',
+  title: 'مصنع فتحي السيد',
+  description: 'نظام إدارة مخزن وطلبات مصنع فتحي السيد',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

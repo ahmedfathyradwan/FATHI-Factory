@@ -5,19 +5,28 @@ const bcrypt = require('bcryptjs');
 const prisma = new PrismaClient();
 
 const companies = [
-  'شركة النيل للدهانات',
-  'شركة الأهرام للبويات',
-  'شركة الدلتا للصناعات',
-  'شركة المستقبل للدهانات',
-  'شركة الرياض للطلاء',
+  'PMP',
+  'إيجيكوت',
+  'أيمن ميت غمر',
+  'البوب',
+  'باكين',
+  'جولدن كلر',
+  'روكسانة',
+  'سمنة أجا',
+  'سيد بيطري',
+  'صدرو الشعلة',
+  'عمرو زكريا',
+  'كوتيكس',
+  'لاب ريما',
+  'لايون',
 ];
 
 // ترتيب الأحجام تصاعديًا حسب sortValue (باللتر)
 const sizes = [
   { label: 'تمن', sortValue: 0.125 },
   { label: 'ربع', sortValue: 0.25 },
-  { label: 'نص لتر', sortValue: 0.5 },
-  { label: 'تلات تربع', sortValue: 0.75 },
+  { label: 'نص', sortValue: 0.5 },
+  { label: 'لتر', sortValue: 0.75 },
   { label: 'كيلو', sortValue: 1.0 },
   { label: 'جالون', sortValue: 2.0 },
   { label: 'دبل', sortValue: 3.0 },
@@ -28,12 +37,25 @@ async function main() {
     await prisma.company.upsert({ where: { name }, update: {}, create: { name } });
   }
 
+  // إزالة الشركات الافتراضية القديمة غير المستخدمة في أي نوع عبوة
+  await prisma.company.deleteMany({
+    where: { name: { notIn: companies }, canTypes: { none: {} } },
+  });
+
+  // إعادة تسمية الأحجام الموجودة حسب sortValue بدل إنشاء أحجام مكررة
   for (const size of sizes) {
-    await prisma.canSize.upsert({
-      where: { label: size.label },
-      update: { sortValue: size.sortValue },
-      create: size,
+    const existing = await prisma.canSize.findFirst({
+      where: { sortValue: size.sortValue },
     });
+
+    if (existing) {
+      await prisma.canSize.update({
+        where: { id: existing.id },
+        data: { label: size.label },
+      });
+    } else {
+      await prisma.canSize.create({ data: size });
+    }
   }
 
   const username = process.env.ADMIN_USERNAME || 'admin';

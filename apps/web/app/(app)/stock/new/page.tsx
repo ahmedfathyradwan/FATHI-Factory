@@ -161,7 +161,7 @@ export default function NewStockPage() {
           </div>
         </div>
 
-        <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3 text-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="rounded-md border border-zinc-300 bg-zinc-100 p-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-zinc-500 dark:text-zinc-400">إجمالي العبوة في الطرد</span>
             <span className="font-semibold">{formatNumber(total)} عبوة</span>

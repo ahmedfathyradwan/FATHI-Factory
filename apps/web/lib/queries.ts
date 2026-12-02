@@ -174,10 +174,42 @@ export function useCompleteOrder() {
   });
 }
 
-export function useCancelOrder() {
+export function useDeleteOrder() {
   const invalidate = useInvalidateStockViews();
   return useMutation({
-    mutationFn: (id: number) => api(`/orders/${id}/cancel`, { method: 'POST' }),
+    mutationFn: (id: number) => api(`/orders/${id}`, { method: 'DELETE' }),
+    onSuccess: invalidate,
+  });
+}
+
+export interface UpdateOrderInput extends CreateOrderInput {
+  id: number;
+}
+
+export function useUpdateOrder() {
+  const invalidate = useInvalidateStockViews();
+  return useMutation({
+    mutationFn: ({ id, ...input }: UpdateOrderInput) =>
+      api<CreateOrderResult>(`/orders/${id}`, { method: 'PATCH', body: input }),
+    onSuccess: invalidate,
+  });
+}
+
+export interface UpdateParcelInput {
+  id: number;
+  companyId: number;
+  name: string;
+  sizeId: number;
+  sheets?: number;
+  cansPerSheet?: number;
+  stockCans: number;
+}
+
+export function useUpdateParcel() {
+  const invalidate = useInvalidateStockViews();
+  return useMutation({
+    mutationFn: ({ id, ...input }: UpdateParcelInput) =>
+      api(`/stock/${id}`, { method: 'PATCH', body: input }),
     onSuccess: invalidate,
   });
 }

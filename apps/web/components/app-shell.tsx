@@ -46,12 +46,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <header className="sticky top-0 z-40 border-b border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-800">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
           <Link href="/dashboard" className="flex items-center gap-2">
             <Factory size={22} className="text-blue-700 dark:text-blue-400" />
             <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              مصنع علب الصفيح
+              مصنع فتحي السيد
             </span>
           </Link>
 
@@ -67,7 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     'flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium',
                     active
                       ? 'bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
-                      : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800',
+                      : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-700',
                   )}
                 >
                   <Icon size={15} />
@@ -78,22 +78,24 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="order-2 ms-auto flex items-center gap-1 md:order-3">
-            {me ? (
+            {me && !me.authDisabled ? (
               <span className="hidden text-xs text-zinc-500 dark:text-zinc-400 sm:block">
                 {me.username}
               </span>
             ) : null}
             <ThemeToggle />
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={loggingOut}
-              aria-label="تسجيل الخروج"
-              title="تسجيل الخروج"
-              className="rounded-md p-2 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            >
-              <LogOut size={18} />
-            </button>
+            {me && !me.authDisabled ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                aria-label="تسجيل الخروج"
+                title="تسجيل الخروج"
+                className="rounded-md p-2 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-700"
+              >
+                <LogOut size={18} />
+              </button>
+            ) : null}
           </div>
         </div>
       </header>

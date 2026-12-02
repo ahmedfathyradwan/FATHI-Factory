@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Req, Res, Body, HttpCode, HttpStatus } from '@nestjs/common';
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  Post,
+  Req,
+  Res,
+  Body,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -17,6 +27,10 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Post('login')
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
+    if (process.env.AUTH_DISABLED === 'true') {
+      throw new ForbiddenException('تسجيل الدخول معطّل مؤقتًا');
+    }
+
     const { token, username } = await this.authService.login(dto);
     res.cookie(AUTH_COOKIE, token, buildCookieOptions());
     return { username };
@@ -31,7 +45,10 @@ export class AuthController {
   }
 
   @Get('me')
-  me(@Req() req: Request & { user: { id: number; username: string } }) {
-    return req.user;
+  me(@Req() req: Request & { user?: { id: number; username: string } }) {
+    return {
+      ...(req.user ?? { id: 0, username: 'زائر' }),
+      authDisabled: process.env.AUTH_DISABLED === 'true',
+    };
   }
 }

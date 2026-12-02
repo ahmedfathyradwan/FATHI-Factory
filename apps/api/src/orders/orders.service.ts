@@ -15,6 +15,7 @@ import {
   thousandsToCans,
 } from '../common/calc';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { UpdateOrderDto } from './dto/update-order.dto';
 
 export type OrderWithType = Prisma.OrderGetPayload<{
   include: {
@@ -118,6 +119,82 @@ export class OrdersService {
     );
   }
 
+  async update(id: number, dto: UpdateOrderDto) {
+    const quantityCans = thousandsToCans(dto.quantityThousands);
+    const orderDate = new Date(dto.orderDate);
+    if (Number.isNaN(orderDate.getTime())) {
+      throw new BadRequestException('تاريخ الطلب غير صالح');
+    }
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        const order = await tx.order.findUnique({ where: { id } });
+        if (!order) throw new NotFoundException('الطلب غير موجود');
+        if (order.status !== 'OPEN') {
+          throw new BadRequestException({
+            message: 'لا يمكن تعديل طلب غير مفتوح',
+            code: 'ORDER_NOT_OPEN',
+          });
+        }
+
+        const company = await tx.company.findUnique({
+          where: { id: dto.companyId },
+        });
+        if (!company) throw new BadRequestException('الشركة غير موجودة');
+
+        const size = await tx.canSize.findUnique({ where: { id: dto.sizeId } });
+        if (!size) throw new BadRequestException('حجم العبوة غير موجود');
+
+        const canType = await tx.canType.upsert({
+          where: {
+            companyId_name_sizeId: {
+              companyId: dto.companyId,
+              name: dto.name,
+              sizeId: dto.sizeId,
+            },
+          },
+          update: {},
+          create: {
+            companyId: dto.companyId,
+            name: dto.name,
+            sizeId: dto.sizeId,
+            stockCans: 0,
+          },
+        });
+
+        if (canType.id !== order.canTypeId) {
+          const targetOpen = await tx.order.findFirst({
+            where: { canTypeId: canType.id, status: 'OPEN' },
+          });
+
+          if (targetOpen) {
+            if (targetOpen.inPrinting && !dto.confirmPrintingMerge) {
+              throw new ConflictException({
+                message:
+                  'يوجد طلب مفتوح لهذا النوع تحت الطباعة بالفعل. هل تريد إضافة الكمية إليه؟',
+                code: 'ORDER_IN_PRINTING',
+              });
+            }
+
+            const merged = await tx.order.update({
+              where: { id: targetOpen.id },
+              data: { quantityCans: { increment: quantityCans } },
+            });
+            await tx.order.delete({ where: { id } });
+            return { merged: true, order: merged };
+          }
+        }
+
+        const updated = await tx.order.update({
+          where: { id },
+          data: { canTypeId: canType.id, quantityCans, orderDate },
+        });
+        return { merged: false, order: updated };
+      },
+      { maxWait: 10_000, timeout: 15_000 },
+    );
+  }
+
   async findAll(): Promise<OrderView[]> {
     const alertDays = await this.settings.getAlertDays();
 
@@ -142,12 +219,20 @@ export class OrdersService {
       cansPerSheetByType.set(movement.canTypeId, movement.cansPerSheet);
     }
 
-    return orders.map((order) =>
+    const views = orders.map((order) =>
       this.toView(
         order,
         alertDays,
         cansPerSheetByType.get(order.canTypeId) ?? null,
       ),
+    );
+
+    return views.sort(
+      (a, b) =>
+        Number(a.status !== 'OPEN') - Number(b.status !== 'OPEN') ||
+        a.sizeSortValue - b.sizeSortValue ||
+        a.orderDate.getTime() - b.orderDate.getTime() ||
+        a.id - b.id,
     );
   }
 
@@ -267,19 +352,17 @@ export class OrdersService {
     );
   }
 
-  async cancel(id: number) {
+  async remove(id: number) {
     const order = await this.prisma.order.findUnique({ where: { id } });
     if (!order) throw new NotFoundException('الطلب غير موجود');
     if (order.status !== 'OPEN') {
       throw new BadRequestException({
-        message: 'لا يمكن إلغاء طلب غير مفتوح',
+        message: 'لا يمكن حذف طلب غير مفتوح',
         code: 'ORDER_NOT_OPEN',
       });
     }
 
-    return this.prisma.order.update({
-      where: { id },
-      data: { status: 'CANCELLED', inPrinting: false },
-    });
+    await this.prisma.order.delete({ where: { id } });
+    return { ok: true };
   }
 }

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -13,6 +14,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { TogglePrintingDto } from './dto/toggle-printing.dto';
+import { UpdateOrderDto } from './dto/update-order.dto';
 
 @ApiTags('orders')
 @Controller('orders')
@@ -29,6 +31,11 @@ export class OrdersController {
     return this.ordersService.findAll();
   }
 
+  @Patch(':id')
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateOrderDto) {
+    return this.ordersService.update(id, dto);
+  }
+
   @Patch(':id/printing')
   setPrinting(
     @Param('id', ParseIntPipe) id: number,
@@ -43,9 +50,8 @@ export class OrdersController {
     return this.ordersService.complete(id);
   }
 
-  @HttpCode(HttpStatus.OK)
-  @Post(':id/cancel')
-  cancel(@Param('id', ParseIntPipe) id: number) {
-    return this.ordersService.cancel(id);
+  @Delete(':id')
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.ordersService.remove(id);
   }
 }

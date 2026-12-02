@@ -21,6 +21,7 @@ export interface CanTypeRow {
   stockCans: number;
   company: Company;
   size: CanSize;
+  lastSheets: number | null;
   lastCansPerSheet: number | null;
 }
 
@@ -117,4 +118,5 @@ export interface Settings {
 export interface CurrentUser {
   id: number;
   username: string;
+  authDisabled?: boolean;
 }

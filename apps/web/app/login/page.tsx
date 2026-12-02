@@ -43,7 +43,7 @@ export default function LoginPage() {
           <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-700 text-white">
             <Factory size={26} />
           </span>
-          <h1 className="text-lg font-bold">مصنع علب الصفيح</h1>
+          <h1 className="text-lg font-bold">مصنع فتحي السيد</h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">سجل الدخول للمتابعة</p>
         </div>
 

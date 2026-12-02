@@ -26,6 +26,7 @@ describe('Fathi Factory API (e2e)', () => {
       throw new Error('DATABASE_URL غير مضبوط. شغّل الاختبار عبر npm run test:e2e');
     }
     process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
+    process.env.AUTH_DISABLED = 'false';
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -327,24 +328,40 @@ describe('Fathi Factory API (e2e)', () => {
     expect(consume).toBe(0);
   });
 
-  it('يرتب الطلبات تصاعديًا حسب حجم العبوة', async () => {
+  it('يرتب الطلبات تصاعديًا حسب الحجم مع نزول المنفذة أسفل القائمة', async () => {
     const list = await http().get('/api/orders').set('Cookie', cookie).expect(200);
-    const sortValues = list.body.map((item: { sizeSortValue: number }) => item.sizeSortValue);
-    const sorted = [...sortValues].sort((a: number, b: number) => a - b);
-    expect(sortValues).toEqual(sorted);
-    expect(sortValues[0]).toBeLessThan(sortValues[sortValues.length - 1]);
+
+    const ranks = list.body.map((item: { status: string }) =>
+      item.status === 'OPEN' ? 0 : 1,
+    );
+    expect(ranks).toEqual([...ranks].sort((a: number, b: number) => a - b));
+
+    for (const status of ['OPEN', 'DONE']) {
+      const sizes = list.body
+        .filter((item: { status: string }) => item.status === status)
+        .map((item: { sizeSortValue: number }) => item.sizeSortValue);
+      expect(sizes).toEqual([...sizes].sort((a: number, b: number) => a - b));
+    }
+
+    const firstDoneIndex = list.body.findIndex(
+      (item: { status: string }) => item.status === 'DONE',
+    );
+    const lastOpenIndex = list.body
+      .map((item: { status: string }) => item.status)
+      .lastIndexOf('OPEN');
+    expect(firstDoneIndex).toBeGreaterThan(lastOpenIndex);
   });
 
-  it('إلغاء الطلب يغير الحالة إلى ملغي', async () => {
-    await http()
-      .post(`/api/orders/${bigOrderId}/cancel`)
-      .set('Cookie', cookie)
-      .expect(200);
+  it('حذف الطلب يزيله نهائيًا من قاعدة البيانات', async () => {
+    await http().delete(`/api/orders/${bigOrderId}`).set('Cookie', cookie).expect(200);
 
     const list = await http().get('/api/orders').set('Cookie', cookie).expect(200);
-    const order = list.body.find((item: { id: number }) => item.id === bigOrderId);
-    expect(order.status).toBe('CANCELLED');
-    expect(order.displayStatus).toBe('CANCELLED');
+    expect(
+      list.body.find((item: { id: number }) => item.id === bigOrderId),
+    ).toBeUndefined();
+
+    const order = await prisma.order.findUnique({ where: { id: bigOrderId } });
+    expect(order).toBeNull();
   });
 
   it('الداشبورد يرجع العدادات والنواقص', async () => {
@@ -373,5 +390,97 @@ describe('Fathi Factory API (e2e)', () => {
     );
     expect(row.lastCansPerSheet).toBe(12);
     expect(row.stockCans).toBe(600);
+  });
+
+  it('تعديل الطلب يحدث كل بياناته', async () => {
+    const created = await http()
+      .post('/api/orders')
+      .set('Cookie', cookie)
+      .send({
+        companyId: otherCompanyId,
+        name: 'أحمر',
+        sizeId: bigSizeId,
+        quantityThousands: 1,
+        orderDate: '2026-01-01',
+      })
+      .expect(201);
+
+    const orderId = created.body.order.id;
+
+    const updated = await http()
+      .patch(`/api/orders/${orderId}`)
+      .set('Cookie', cookie)
+      .send({
+        companyId: otherCompanyId,
+        name: 'أحمر',
+        sizeId: bigSizeId,
+        quantityThousands: 3,
+        orderDate: '2026-02-01',
+      })
+      .expect(200);
+
+    expect(updated.body.merged).toBe(false);
+    expect(updated.body.order.quantityCans).toBe(3_000);
+    expect(updated.body.order.orderDate).toContain('2026-02-01');
+
+    const list = await http().get('/api/orders').set('Cookie', cookie).expect(200);
+    const order = list.body.find((item: { id: number }) => item.id === orderId);
+    expect(order.quantityCans).toBe(3_000);
+    expect(order.name).toBe('أحمر');
+  });
+
+  it('تعديل الطرد يحدث بياناته وأفرخه ورصيده', async () => {
+    const received = await http()
+      .post('/api/stock/receive')
+      .set('Cookie', cookie)
+      .send({
+        companyId: otherCompanyId,
+        name: 'أسود',
+        sizeId: bigSizeId,
+        sheets: 10,
+        cansPerSheet: 12,
+      })
+      .expect(201);
+
+    const typeId = received.body.canType.id;
+    expect(received.body.after).toBe(120);
+
+    const updated = await http()
+      .patch(`/api/stock/${typeId}`)
+      .set('Cookie', cookie)
+      .send({
+        companyId: otherCompanyId,
+        name: 'أسود مطفي',
+        sizeId: bigSizeId,
+        sheets: 20,
+        cansPerSheet: 12,
+        stockCans: 240,
+      })
+      .expect(200);
+
+    expect(updated.body.before).toBe(120);
+    expect(updated.body.after).toBe(240);
+    expect(updated.body.canType.name).toBe('أسود مطفي');
+    expect(updated.body.canType.stockCans).toBe(240);
+
+    const lastReceive = await prisma.stockMovement.findFirst({
+      where: { canTypeId: typeId, type: 'RECEIVE' },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(lastReceive).toMatchObject({ sheets: 20, cansPerSheet: 12, cans: 240 });
+
+    const adjust = await prisma.stockMovement.findFirst({
+      where: { canTypeId: typeId, type: 'ADJUST' },
+    });
+    expect(adjust?.cans).toBe(120);
+
+    const stock = await http().get('/api/stock').set('Cookie', cookie).expect(200);
+    const row = stock.body.find((item: { id: number }) => item.id === typeId);
+    expect(row).toMatchObject({
+      name: 'أسود مطفي',
+      stockCans: 240,
+      lastSheets: 20,
+      lastCansPerSheet: 12,
+    });
   });
 });

@@ -2,16 +2,18 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ClipboardList, PlusCircle } from 'lucide-react';
+import { AlertTriangle, ClipboardList, Pencil, PlusCircle } from 'lucide-react';
 import {
-  useCancelOrder,
   useCompleteOrder,
+  useDeleteOrder,
   useOrders,
   useTogglePrinting,
 } from '@/lib/queries';
 import { formatDate, formatNumber, cn } from '@/lib/utils';
 import type { DisplayStatus, OrderView } from '@/lib/types';
 import { displayStatusLabels, StatusBadge } from '@/components/status-badge';
+import { SizeTag } from '@/components/size-tag';
+import { EditOrderDialog } from '@/components/edit-order-dialog';
 import {
   Button,
   ConfirmDialog,
@@ -40,10 +42,11 @@ export default function OrdersPage() {
   const { data: orders, isLoading } = useOrders();
   const togglePrinting = useTogglePrinting();
   const completeOrder = useCompleteOrder();
-  const cancelOrder = useCancelOrder();
+  const deleteOrder = useDeleteOrder();
   const [filter, setFilter] = useState<Filter>('ALL');
+  const [editingOrder, setEditingOrder] = useState<OrderView | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
-    kind: 'complete' | 'cancel';
+    kind: 'complete' | 'delete';
     order: OrderView;
   } | null>(null);
 
@@ -86,8 +89,8 @@ export default function OrdersPage() {
         await completeOrder.mutateAsync(confirmAction.order.id);
         toast.show('تم تصنيع الطلب وخصم الكمية من المخزن');
       } else {
-        await cancelOrder.mutateAsync(confirmAction.order.id);
-        toast.show('تم إلغاء الطلب');
+        await deleteOrder.mutateAsync(confirmAction.order.id);
+        toast.show('تم حذف الطلب نهائيًا');
       }
       setConfirmAction(null);
     } catch (error) {
@@ -95,7 +98,7 @@ export default function OrdersPage() {
     }
   }
 
-  const busy = completeOrder.isPending || cancelOrder.isPending;
+  const busy = completeOrder.isPending || deleteOrder.isPending;
 
   return (
     <div className="space-y-5">
@@ -103,7 +106,7 @@ export default function OrdersPage() {
         <div>
           <h1 className="text-lg font-bold">الطلبات</h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            مرتبة تصاعديًا حسب حجم العبوة
+            مرتبة تصاعديًا حسب حجم العبوة، والطلبات المنفذة أسفل القائمة
           </p>
         </div>
         <Link href="/orders/new" className="btn btn-primary">
@@ -122,7 +125,7 @@ export default function OrdersPage() {
               'rounded-md border px-2.5 py-1.5 text-xs font-medium',
               filter === item.value
                 ? 'border-blue-700 bg-blue-700 text-white'
-                : 'border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800',
+                : 'border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-700',
             )}
           >
             {item.label}
@@ -166,7 +169,9 @@ export default function OrdersPage() {
                 <tr key={order.id}>
                   <Td>{order.company}</Td>
                   <Td className="font-medium">{order.name}</Td>
-                  <Td>{order.sizeLabel}</Td>
+                  <Td>
+                    <SizeTag sortValue={order.sizeSortValue} label={order.sizeLabel} />
+                  </Td>
                   <Td>{formatNumber(order.quantityCans)}</Td>
                   <Td>{formatNumber(order.stockCans)}</Td>
                   <Td
@@ -198,6 +203,14 @@ export default function OrdersPage() {
                         <Button
                           size="sm"
                           variant="outline"
+                          onClick={() => setEditingOrder(order)}
+                        >
+                          <Pencil size={13} />
+                          تعديل
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
                           onClick={() => handleTogglePrinting(order)}
                           disabled={togglePrinting.isPending}
                         >
@@ -214,9 +227,9 @@ export default function OrdersPage() {
                           size="sm"
                           variant="ghost"
                           className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
-                          onClick={() => setConfirmAction({ kind: 'cancel', order })}
+                          onClick={() => setConfirmAction({ kind: 'delete', order })}
                         >
-                          إلغاء
+                          حذف
                         </Button>
                       </div>
                     ) : (
@@ -237,20 +250,28 @@ export default function OrdersPage() {
 
       <ConfirmDialog
         open={confirmAction !== null}
-        title={confirmAction?.kind === 'complete' ? 'تأكيد تم التصنيع' : 'تأكيد إلغاء الطلب'}
+        title={confirmAction?.kind === 'complete' ? 'تأكيد تم التصنيع' : 'تأكيد حذف الطلب'}
         description={
           confirmAction
             ? confirmAction.kind === 'complete'
               ? `سيتم خصم ${formatNumber(confirmAction.order.quantityCans)} عبوة من مخزن «${confirmAction.order.name}» — ${confirmAction.order.company} (${confirmAction.order.sizeLabel}). لا يمكن التراجع بعد التنفيذ.`
-              : `سيتم إلغاء طلب «${confirmAction.order.name}» — ${confirmAction.order.company} (${confirmAction.order.sizeLabel}).`
+              : `سيتم حذف طلب «${confirmAction.order.name}» — ${confirmAction.order.company} (${confirmAction.order.sizeLabel}) نهائيًا من قاعدة البيانات وإزالته من القائمة.`
             : undefined
         }
-        confirmLabel={confirmAction?.kind === 'complete' ? 'تم التصنيع' : 'إلغاء الطلب'}
-        danger={confirmAction?.kind === 'cancel'}
+        confirmLabel={confirmAction?.kind === 'complete' ? 'تم التصنيع' : 'حذف الطلب'}
+        danger={confirmAction?.kind === 'delete'}
         busy={busy}
         onConfirm={handleConfirmAction}
         onClose={() => setConfirmAction(null)}
       />
+
+      {editingOrder ? (
+        <EditOrderDialog
+          key={editingOrder.id}
+          order={editingOrder}
+          onClose={() => setEditingOrder(null)}
+        />
+      ) : null}
     </div>
   );
 }

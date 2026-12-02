@@ -1,7 +1,16 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { StockService } from './stock.service';
 import { ReceiveStockDto } from './dto/receive-stock.dto';
+import { UpdateCanTypeDto } from './dto/update-can-type.dto';
 
 @ApiTags('stock')
 @Controller('stock')
@@ -21,5 +30,13 @@ export class StockController {
   @Get('movements')
   movements() {
     return this.stockService.movements();
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateCanTypeDto,
+  ) {
+    return this.stockService.update(id, dto);
   }
 }

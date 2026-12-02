@@ -84,14 +84,14 @@ export function Table({ children, className }: { children: ReactNode; className?
 
 export function THead({ children }: { children: ReactNode }) {
   return (
-    <thead className="border-b border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
+    <thead className="border-b border-zinc-300 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900">
       {children}
     </thead>
   );
 }
 
 export function TBody({ children }: { children: ReactNode }) {
-  return <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">{children}</tbody>;
+  return <tbody className="divide-y divide-zinc-300 dark:divide-zinc-700">{children}</tbody>;
 }
 
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
@@ -129,7 +129,7 @@ export function Dialog({ open, title, description, onClose, children, footer }: 
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-md rounded-lg border border-zinc-200 bg-white p-5 shadow-none dark:border-zinc-800 dark:bg-zinc-900"
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-zinc-300 bg-white p-5 shadow-none dark:border-zinc-700 dark:bg-zinc-800"
       >
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
@@ -142,7 +142,7 @@ export function Dialog({ open, title, description, onClose, children, footer }: 
             type="button"
             onClick={onClose}
             aria-label="إغلاق"
-            className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-700"
           >
             <X size={18} />
           </button>
