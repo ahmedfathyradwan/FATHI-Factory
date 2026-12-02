@@ -27,7 +27,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Post('login')
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
-    if (process.env.AUTH_DISABLED === 'true') {
+    if (process.env.AUTH_DISABLED !== 'false') {
       throw new ForbiddenException('تسجيل الدخول معطّل مؤقتًا');
     }
 
@@ -48,7 +48,7 @@ export class AuthController {
   me(@Req() req: Request & { user?: { id: number; username: string } }) {
     return {
       ...(req.user ?? { id: 0, username: 'زائر' }),
-      authDisabled: process.env.AUTH_DISABLED === 'true',
+      authDisabled: process.env.AUTH_DISABLED !== 'false',
     };
   }
 }

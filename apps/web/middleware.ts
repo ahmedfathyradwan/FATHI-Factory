@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
-  const authDisabled = process.env.AUTH_DISABLED === 'true';
+  const authDisabled = process.env.AUTH_DISABLED !== 'false';
   const token = request.cookies.get('token')?.value;
   const { pathname } = request.nextUrl;
 
